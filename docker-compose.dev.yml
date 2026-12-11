@@ -1,0 +1,105 @@
+# ─────────────────────────────────────────────────────────────────────────────
+# Overlay de desarrollo (liviano).
+#
+# Uso:
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+#   (o `make up`, `make up-obs`, `make up-ia`, `make up-all`)
+#
+# Por qué existe:
+#   El compose base levanta 15 servicios de larga duración. Para trabajo local
+#   eso incluye toda la observabilidad (Prometheus, Grafana, Loki, Alloy, el
+#   proxy del socket y tres exporters) más el worker de análisis que necesita
+#   la IA. Este overlay deja arriba solo el núcleo y pone el resto detrás de
+#   perfiles, y baja los límites de memoria y conexiones a la escala de una
+#   persona.
+#
+# Por qué NO afecta producción:
+#   Este archivo no se carga solo. El despliegue de producción usa
+#   `docker compose -f docker-compose.yml -f docker-compose.prod.yml`, una lista
+#   explícita de archivos que nunca incluye este. `docker-compose.override.yml`
+#   tampoco se usa: nada se mezcla de forma implícita.
+#
+# Qué NO toca:
+#   - `.env` ni `env.example`: usa variables propias con sufijo `_DEV` y
+#     defaults bajos, así no compite con lo que ya haya en el `.env`.
+#   - `docker-compose.yml` (base) ni `docker-compose.prod.yml`.
+#   - La configuración de la IA: el worker de análisis queda fuera por defecto.
+# ─────────────────────────────────────────────────────────────────────────────
+
+services:
+  # ── Datos: presupuesto reducido para una sola persona ──────────────────────
+  db:
+    # El comando se reemplaza entero: los valores bajan respecto del base
+    # (512MB de shared_buffers, 90 conexiones). Los nombres `_DEV` no existen
+    # en env.example, así que el default se aplica salvo que se exporten a mano.
+    command:
+      - postgres
+      - -c
+      - shared_preload_libraries=pg_stat_statements
+      - -c
+      - pg_stat_statements.track=all
+      - -c
+      - log_min_duration_statement=500
+      - -c
+      - max_connections=${POSTGRES_DEV_MAX_CONNECTIONS:-50}
+      - -c
+      - shared_buffers=${POSTGRES_DEV_SHARED_BUFFERS:-128MB}
+      - -c
+      - work_mem=${POSTGRES_DEV_WORK_MEM:-4MB}
+      - -c
+      - effective_cache_size=${POSTGRES_DEV_EFFECTIVE_CACHE_SIZE:-512MB}
+    mem_limit: 1g
+
+  minio:
+    mem_limit: 384m
+
+  api:
+    environment:
+      DB_POOL_MAX: ${DB_POOL_MAX_DEV:-10}
+    mem_limit: 512m
+
+  worker:
+    # Se deja el mem_limit del base (768m): la ingesta corre un ciclo apenas
+    # arranca y no conviene recortarle memoria. Solo baja el pool.
+    environment:
+      DB_POOL_MAX: ${DB_POOL_MAX_DEV:-10}
+
+  # ── IA: fuera del arranque por defecto (perfil `ia`) ───────────────────────
+  # Analiza PDFs con OCR y habla con el proveedor LLM: es el servicio más
+  # pesado y el único que depende de una API key. No arranca salvo que se pida.
+  analisis-worker:
+    profiles: ["ia"]
+    environment:
+      DB_POOL_MAX: ${DB_POOL_MAX_DEV:-10}
+    mem_limit: 1g
+
+  # ── Observabilidad: fuera del arranque por defecto (perfil `observability`) ─
+  prometheus:
+    profiles: ["observability"]
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=${PROMETHEUS_DEV_RETENTION:-2d}
+      - --storage.tsdb.retention.size=${PROMETHEUS_DEV_RETENTION_SIZE:-1GB}
+
+  grafana:
+    profiles: ["observability"]
+
+  loki:
+    profiles: ["observability"]
+
+  socket-proxy:
+    profiles: ["observability"]
+
+  alloy:
+    profiles: ["observability"]
+    mem_limit: 512m
+
+  postgres-exporter:
+    profiles: ["observability"]
+
+  node-exporter:
+    profiles: ["observability"]
+
+  blackbox-exporter:
+    profiles: ["observability"]

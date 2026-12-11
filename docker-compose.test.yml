@@ -1,0 +1,21 @@
+# Ephemeral services for the integration suite.
+#
+# The Redis integration tests need a real Redis, and the main stack keeps its
+# redis on the internal network without a published port. This overlay runs a
+# disposable instance on loopback (6380) so `make test-integration` exercises the
+# Lua quota without touching the stack's cache.
+#
+# Run it with a distinct project name so `down -v` never reaches the main stack:
+#   docker compose -p licitdata-test -f docker-compose.test.yml up -d --wait redis-test
+services:
+  redis-test:
+    image: redis:7.4-alpine@sha256:8da19c7399dca900c6822a1cf30f9d2285585e2c4b457ff4095b0f4500054d3f
+    command: ["redis-server", "--save", "", "--appendonly", "no"]
+    ports:
+      - "127.0.0.1:6380:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 2s
+      retries: 15
+    restart: "no"

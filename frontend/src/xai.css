@@ -1,0 +1,519 @@
+/*
+ * Capa visual "xAI": negro profundo, líneas finas, tipografía técnica y
+ * movimiento contenido. Se carga después de styles.css y solo redefine
+ * tokens y superficies; la estructura de cada pantalla no cambia.
+ * Todo movimiento se apaga con prefers-reduced-motion.
+ */
+:root {
+  --font-sans: 'Geist Variable', 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'Geist Mono Variable', 'Geist Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --glow: rgba(227, 6, 19, 0.35);
+  --grid-line: rgba(0, 0, 0, 0.045);
+  --spot: rgba(0, 0, 0, 0.06);
+  --shine: rgba(0, 0, 0, 0.07);
+  --halo: rgba(227, 6, 19, 0.07);
+}
+
+:root[data-theme='dark'] {
+  --brand-surface: #000000;
+  --brand-bg: #08080a;
+  --brand-border: rgba(255, 255, 255, 0.09);
+  --brand-muted: #8d8d94;
+  --brand-hover: rgba(255, 255, 255, 0.06);
+  --brand-overlay: rgba(0, 0, 0, 0.62);
+  --grid-line: rgba(255, 255, 255, 0.035);
+  --spot: rgba(255, 255, 255, 0.07);
+  --shine: rgba(255, 255, 255, 0.1);
+  --halo: rgba(227, 6, 19, 0.1);
+}
+
+body {
+  font-feature-settings: 'ss01', 'cv11';
+  letter-spacing: -0.005em;
+}
+
+/* Fondo: retícula tenue que se desvanece hacia abajo, más un halo superior. */
+body::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(60% 40% at 50% -8%, var(--halo), transparent 70%),
+    linear-gradient(var(--grid-line) 1px, transparent 1px) 0 0 / 44px 44px,
+    linear-gradient(90deg, var(--grid-line) 1px, transparent 1px) 0 0 / 44px 44px;
+  -webkit-mask-image: linear-gradient(to bottom, #000 0%, transparent 78%);
+  mask-image: linear-gradient(to bottom, #000 0%, transparent 78%);
+}
+
+#root {
+  position: relative;
+  z-index: 1;
+}
+
+.app-shell,
+.app-shell > .ant-layout {
+  background: transparent;
+}
+
+/* Etiquetas técnicas en mayúsculas y monoespaciado. */
+.kpi__label,
+.ant-table-thead > tr > th,
+.app-menu .ant-menu-item-group-title,
+.auth-foot,
+.sider-footer {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.kpi__value,
+.mono,
+.cell-subtitle .mono,
+.ant-statistic-content {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+.kpi__value {
+  font-size: 30px;
+  font-weight: 500;
+  letter-spacing: -0.04em;
+}
+
+h1,
+h2,
+.page-hero__title.ant-typography {
+  letter-spacing: -0.035em;
+}
+
+/* Cabecera y barra lateral translúcidas. */
+.app-header {
+  background: var(--brand-overlay);
+  backdrop-filter: blur(14px) saturate(1.4);
+  -webkit-backdrop-filter: blur(14px) saturate(1.4);
+}
+
+.app-sider.ant-layout-sider {
+  background: transparent;
+  border-right: 1px solid var(--brand-border);
+}
+
+.app-menu .ant-menu-item {
+  position: relative;
+  transition: background 0.2s var(--ease-out), color 0.2s var(--ease-out), padding 0.2s var(--ease-out);
+}
+
+.app-menu .ant-menu-item::before {
+  content: '';
+  position: absolute;
+  left: -12px;
+  top: 50%;
+  width: 2px;
+  height: 0;
+  border-radius: 2px;
+  background: var(--brand-primary);
+  box-shadow: 0 0 12px var(--glow);
+  transform: translateY(-50%);
+  transition: height 0.25s var(--ease-out);
+}
+
+.app-menu .ant-menu-item-selected::before {
+  height: 18px;
+}
+
+/* Superficies: borde fino y un foco de luz que sigue al cursor. */
+.kpi,
+.home-card,
+.panel,
+.filters-card,
+.table-card,
+.profile-card,
+.analisis-tarjeta,
+.auth-card {
+  position: relative;
+  background: var(--brand-bg);
+  border: 1px solid var(--brand-border);
+  border-radius: 12px;
+  transition: border-color 0.25s var(--ease-out), transform 0.25s var(--ease-out), box-shadow 0.25s var(--ease-out);
+}
+
+.kpi::after,
+.home-card::after,
+.panel::after,
+.table-card::after {
+  content: '';
+  position: absolute;
+  inset: -1px;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(
+    280px circle at var(--mx, 50%) var(--my, 0%),
+    var(--spot),
+    transparent 60%
+  );
+  transition: opacity 0.3s var(--ease-out);
+}
+
+.kpi:hover::after,
+.home-card:hover::after,
+.panel:hover::after,
+.table-card:hover::after {
+  opacity: 1;
+}
+
+.kpi.is-clickable:hover,
+.home-card:hover {
+  border-color: rgba(255, 255, 255, 0.2);
+  transform: translateY(-1px);
+}
+
+:root:not([data-theme='dark']) .kpi.is-clickable:hover,
+:root:not([data-theme='dark']) .home-card:hover {
+  border-color: rgba(0, 0, 0, 0.25);
+}
+
+/* Botón primario: acento de la marca con halo al pasar el cursor. */
+.ant-btn-primary:not(:disabled) {
+  transition: box-shadow 0.25s var(--ease-out), transform 0.15s var(--ease-out), background 0.2s;
+}
+
+.ant-btn-primary:not(:disabled):hover {
+  box-shadow: 0 0 0 1px rgba(227, 6, 19, 0.6), 0 6px 28px -6px var(--glow);
+}
+
+.ant-btn:not(:disabled):active {
+  transform: scale(0.98);
+}
+
+/* Tablas: sin relleno en la cabecera, filas con resplandor al pasar. */
+.ant-table-wrapper .ant-table,
+.ant-table-wrapper .ant-table-thead > tr > th {
+  background: transparent;
+}
+
+.ant-table-wrapper .ant-table-tbody > tr > td {
+  transition: background 0.2s var(--ease-out);
+}
+
+/* Hero de Inicio: foto atenuada, aurora lenta y titular en degradado. */
+.home-hero {
+  min-height: 220px;
+  border-radius: 14px;
+  isolation: isolate;
+}
+
+.home-hero__overlay {
+  background:
+    radial-gradient(60% 120% at 12% 0%, rgba(227, 6, 19, 0.28), transparent 60%),
+    radial-gradient(50% 100% at 95% 100%, rgba(80, 90, 255, 0.18), transparent 60%),
+    linear-gradient(90deg, rgba(0, 0, 0, 0.92) 0%, rgba(0, 0, 0, 0.55) 100%);
+  background-size: 140% 140%, 140% 140%, 100% 100%;
+  animation: aurora 14s ease-in-out infinite alternate;
+}
+
+.home-hero h1 {
+  font-size: clamp(30px, 4vw, 44px);
+  font-weight: 600;
+  letter-spacing: -0.045em;
+  background: linear-gradient(180deg, #fff 30%, rgba(255, 255, 255, 0.62));
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Login: aurora detrás del panel de marca y tarjeta con borde luminoso. */
+.auth-panel {
+  position: relative;
+  overflow: hidden;
+}
+
+.auth-panel::before {
+  content: '';
+  position: absolute;
+  inset: -20%;
+  z-index: 0;
+  pointer-events: none;
+  background:
+    radial-gradient(45% 45% at 25% 30%, rgba(227, 6, 19, 0.2), transparent 72%),
+    radial-gradient(40% 40% at 75% 70%, rgba(90, 100, 255, 0.14), transparent 72%);
+  will-change: transform;
+  animation: aurora-drift 18s ease-in-out infinite alternate;
+}
+
+.auth-panel > *:not(.auth-panel__image) {
+  position: relative;
+  z-index: 1;
+}
+
+.auth-card {
+  box-shadow: 0 30px 80px -30px rgba(0, 0, 0, 0.6);
+}
+
+:root[data-theme='dark'] .auth-card {
+  background: rgba(10, 10, 12, 0.86);
+}
+
+/* Entrada escalonada de los bloques de cada página. */
+.page > * {
+  animation: rise 0.6s var(--ease-out) backwards;
+}
+
+.page > *:nth-child(1) { animation-delay: 0ms; }
+.page > *:nth-child(2) { animation-delay: 60ms; }
+.page > *:nth-child(3) { animation-delay: 120ms; }
+.page > *:nth-child(4) { animation-delay: 180ms; }
+.page > *:nth-child(5) { animation-delay: 240ms; }
+.page > *:nth-child(n + 6) { animation-delay: 300ms; }
+
+.kpi-strip > .kpi {
+  animation: rise 0.6s var(--ease-out) backwards;
+}
+
+.kpi-strip > .kpi:nth-child(1) { animation-delay: 120ms; }
+.kpi-strip > .kpi:nth-child(2) { animation-delay: 180ms; }
+.kpi-strip > .kpi:nth-child(3) { animation-delay: 240ms; }
+.kpi-strip > .kpi:nth-child(4) { animation-delay: 300ms; }
+
+/* Esqueletos con brillo que recorre la forma. */
+.ant-skeleton-element .ant-skeleton-input,
+.ant-skeleton .ant-skeleton-title,
+.ant-skeleton .ant-skeleton-paragraph > li {
+  background: linear-gradient(90deg, var(--brand-hover) 25%, var(--shine) 37%, var(--brand-hover) 63%);
+  background-size: 400% 100%;
+  animation: shimmer 1.6s ease infinite;
+}
+
+/* Barras de desplazamiento discretas. */
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(128, 128, 128, 0.35) transparent;
+}
+
+::selection {
+  background: rgba(227, 6, 19, 0.4);
+  color: #fff;
+}
+
+/* ── Pulido de componentes ─────────────────────────────────────────────── */
+
+/* Cabeceras de tabla sin los separadores verticales de antd. */
+.ant-table-wrapper .ant-table-thead > tr > th::before,
+.ant-table-wrapper .ant-table-thead > tr > td::before {
+  display: none;
+}
+
+.ant-card {
+  border-radius: 12px;
+}
+
+/* Cifras de estadística: caben en su tarjeta aunque sean de miles de millones. */
+.ant-statistic .ant-statistic-content {
+  font-size: 22px;
+  font-weight: 500;
+  letter-spacing: -0.03em;
+  overflow-wrap: anywhere;
+}
+
+.ant-statistic .ant-statistic-title {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+/* Portada del perfil: aurora sobre fondo profundo en ambos temas. */
+.profile-cover {
+  background:
+    radial-gradient(60% 140% at 85% 0%, rgba(227, 6, 19, 0.55), transparent 65%),
+    radial-gradient(50% 120% at 10% 100%, rgba(90, 100, 255, 0.35), transparent 65%),
+    #0b0b0e;
+  background-size: 130% 130%, 130% 130%, 100% 100%;
+  animation: aurora 16s ease-in-out infinite alternate;
+}
+
+/* Barras de valor: relleno con degradado que crece al aparecer. */
+.barra {
+  flex: 1;
+  overflow: hidden;
+  border-radius: 999px;
+  background: var(--brand-hover);
+}
+
+.barra__relleno {
+  height: 8px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(227, 6, 19, 0.55), #e30613);
+  box-shadow: 0 0 14px -2px var(--glow);
+  transform-origin: left;
+  animation: grow 0.9s var(--ease-out) backwards;
+}
+
+/* Campos: anillo suave en el color de marca al enfocar. */
+.ant-input:focus,
+.ant-input-focused,
+.ant-input-affix-wrapper:focus,
+.ant-input-affix-wrapper-focused,
+.ant-select-focused .ant-select-selector {
+  box-shadow: 0 0 0 3px rgba(227, 6, 19, 0.16) !important;
+}
+
+/* Superposiciones: panel con borde fino y fondo desenfocado detrás. */
+.ant-modal .ant-modal-content,
+.ant-drawer .ant-drawer-content,
+.ant-dropdown .ant-dropdown-menu,
+.ant-select-dropdown,
+.ant-popover .ant-popover-inner {
+  border: 1px solid var(--brand-border);
+  border-radius: 12px;
+}
+
+.ant-modal-mask,
+.ant-drawer-mask {
+  backdrop-filter: blur(4px);
+  -webkit-backdrop-filter: blur(4px);
+}
+
+.ant-tag {
+  border-radius: 999px;
+}
+
+.metric {
+  padding: 16px;
+  min-width: 0;
+}
+
+.metric__label {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--brand-muted);
+}
+
+/* Las cifras largas (miles de millones) se achican antes de desbordar. */
+.metric__value {
+  font-family: var(--font-mono);
+  font-size: clamp(15px, 1.5vw, 22px);
+  font-weight: 500;
+  letter-spacing: -0.04em;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.metric__hint {
+  font-size: 12px;
+  color: var(--brand-muted);
+}
+
+@keyframes grow {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes aurora {
+  from {
+    background-position: 0% 0%, 100% 100%, 0 0;
+  }
+  to {
+    background-position: 30% 20%, 70% 80%, 0 0;
+  }
+}
+
+@keyframes aurora-drift {
+  from {
+    transform: translate3d(-4%, -2%, 0) scale(1);
+  }
+  to {
+    transform: translate3d(4%, 3%, 0) scale(1.12);
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 50%;
+  }
+  to {
+    background-position: 0 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .page > *,
+  .kpi-strip > .kpi,
+  .home-hero__overlay,
+  .profile-cover,
+  .barra__relleno,
+  .auth-panel::before,
+  .ant-skeleton-element .ant-skeleton-input,
+  .ant-skeleton .ant-skeleton-title,
+  .ant-skeleton .ant-skeleton-paragraph > li {
+    animation: none;
+  }
+
+  .kpi,
+  .home-card,
+  .ant-btn {
+    transition: none;
+  }
+}
+
+/* Login en oscuro: el panel de marca deja de ser claro. */
+:root[data-theme='dark'] .auth-panel {
+  background: #000;
+  color: #fff;
+  border-right: 1px solid var(--brand-border);
+}
+
+:root[data-theme='dark'] .auth-panel__image {
+  /* El logo en blanco monocromo conserva el contraste sobre negro. */
+  filter: brightness(0) invert(1);
+  opacity: 0.92;
+}
+
+:root[data-theme='dark'] .auth-panel__claim {
+  color: #fff;
+  letter-spacing: -0.045em;
+}
+
+:root[data-theme='dark'] .auth-panel__text,
+:root[data-theme='dark'] .auth-credit {
+  color: var(--brand-muted);
+}
+
+:root[data-theme='dark'] .auth-panel__chips li {
+  color: #ededed;
+  border-color: var(--brand-border);
+  background: rgba(255, 255, 255, 0.04);
+  backdrop-filter: blur(6px);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  letter-spacing: 0.04em;
+}
+
+:root[data-theme='dark'] .auth-card .auth-title {
+  color: #fff;
+}
+
+/* En pantallas estrechas el formulario va a sangre, sin tarjeta. */
+@media (max-width: 900px) {
+  .auth-card,
+  :root[data-theme='dark'] .auth-card {
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+  }
+}

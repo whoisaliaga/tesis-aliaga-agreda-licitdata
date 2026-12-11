@@ -1,0 +1,157 @@
+site_name: LicitData Documentation
+site_description: Architecture, security, operations, product, and development documentation for LicitData.
+docs_dir: docs
+strict: true
+
+theme:
+  name: material
+  language: en
+  features:
+    - navigation.sections
+    - navigation.indexes
+    - content.code.copy
+    - search.suggest
+  palette:
+    - scheme: default
+      primary: red
+      accent: red
+      toggle:
+        icon: material/weather-night
+        name: Switch to dark mode
+    - scheme: slate
+      primary: red
+      accent: red
+      toggle:
+        icon: material/weather-sunny
+        name: Switch to light mode
+
+markdown_extensions:
+  - admonition
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.highlight
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+
+extra_javascript:
+  - https://unpkg.com/mermaid@11/dist/mermaid.min.js
+
+nav:
+  - Home: index.md
+  - Introduction:
+      - Overview: 01-introduction/index.md
+      - Motivation And Problem: 01-introduction/motivation-and-problem.md
+      - Objectives And Scope: 01-introduction/objectives-and-scope.md
+      - Solution Overview: 01-introduction/solution-overview.md
+      - Glossary: 01-introduction/glossary.md
+  - Requirements:
+      - Overview: 02-requirements/index.md
+      - Stakeholders And Roles: 02-requirements/stakeholders-and-roles.md
+      - Use Cases: 02-requirements/use-cases.md
+      - User Stories: 02-requirements/user-stories.md
+      - Functional Requirements: 02-requirements/functional-requirements.md
+      - Non Functional Requirements: 02-requirements/non-functional-requirements.md
+      - Limitations And Future Work: 02-requirements/limitations-and-future-work.md
+  - Architecture:
+      - Overview: 03-architecture/index.md
+      - Backend: 03-architecture/backend.md
+      - Containers: 03-architecture/containers.md
+      - Context: 03-architecture/context.md
+      - Flow Analysis: 03-architecture/flow-analysis.md
+      - Flow Authentication: 03-architecture/flow-authentication.md
+      - Flow Documents: 03-architecture/flow-documents.md
+      - Flow Ingestion: 03-architecture/flow-ingestion.md
+      - Flow Vigilance: 03-architecture/flow-vigilance.md
+      - Frontend: 03-architecture/frontend.md
+      - Quality Attributes: 03-architecture/quality-attributes.md
+  - Design decisions:
+      - Overview: 04-design-decisions/index.md
+      - Adr 0001 Modular Monolith: 04-design-decisions/adr-0001-modular-monolith.md
+      - Adr 0002 Generated Openapi Contract: 04-design-decisions/adr-0002-generated-openapi-contract.md
+      - Adr 0003 Identity Sessions And Roles: 04-design-decisions/adr-0003-identity-sessions-and-roles.md
+      - Adr 0004 Opportunity Read Model: 04-design-decisions/adr-0004-opportunity-read-model.md
+      - Adr 0005 Idempotent Ingestion: 04-design-decisions/adr-0005-idempotent-ingestion.md
+      - Adr 0006 Open Opportunities And On Demand Documents: 04-design-decisions/adr-0006-open-opportunities-and-on-demand-documents.md
+      - Adr 0007 Database Backed Work Queues: 04-design-decisions/adr-0007-database-backed-work-queues.md
+      - Adr 0008 Ai Integration And Validation: 04-design-decisions/adr-0008-ai-integration-and-validation.md
+      - Adr 0009 Ai Providers And Hybrid Keys: 04-design-decisions/adr-0009-ai-providers-and-hybrid-keys.md
+      - Adr 0010 Administrator Managed Recovery: 04-design-decisions/adr-0010-administrator-managed-recovery.md
+      - Adr 0011 Self Hosted Metrics: 04-design-decisions/adr-0011-self-hosted-metrics.md
+      - Adr 0012 Role Model And Ai Cost Guard: 04-design-decisions/adr-0012-role-model-and-ai-cost-guard.md
+      - Adr 0013 Rule First Vigilance: 04-design-decisions/adr-0013-rule-first-vigilance.md
+  - Implementation:
+      - Overview: 05-implementation/index.md
+  - Data:
+      - Overview: 06-data/index.md
+      - Data Model: 06-data/data-model.md
+      - Data Sources: 06-data/data-sources.md
+      - Relational Model: 06-data/relational-model.md
+      - Reference Catalogues: 06-data/reference-catalogues.md
+      - Analysis Persistence: 06-data/analysis-persistence.md
+      - Search Indexing: 06-data/search-indexing.md
+      - Data Lifecycle: 06-data/data-lifecycle.md
+  - API:
+      - Overview: 07-api/index.md
+      - Authentication: 07-api/authentication.md
+      - Endpoints: 07-api/endpoints.md
+      - Errors Pagination: 07-api/errors-pagination.md
+      - Reference: 07-api/reference.md
+  - Quality:
+      - Overview: 08-quality/index.md
+      - Acceptance Testing: 08-quality/acceptance-testing.md
+      - Limitations: 08-quality/limitations.md
+      - Performance: 08-quality/performance.md
+      - Quality Gates: 08-quality/quality-gates.md
+      - Security Testing: 08-quality/security-testing.md
+      - Test Catalogue: 08-quality/test-catalogue.md
+      - Test Strategy: 08-quality/test-strategy.md
+  - Security and governance:
+      - Overview: 09-security-and-governance/index.md
+      - Ai Governance: 09-security-and-governance/ai-governance.md
+      - Evidence And Audit: 09-security-and-governance/evidence-and-audit.md
+      - Implementation Plan: 09-security-and-governance/implementation-plan.md
+      - Procedures And Registers: 09-security-and-governance/procedures-and-registers.md
+      - Suppliers And Continuity: 09-security-and-governance/suppliers-and-continuity.md
+      - Ai Security: 09-security-and-governance/ai-security.md
+      - Authentication And Sessions: 09-security-and-governance/authentication-and-sessions.md
+      - Authorization And Audit: 09-security-and-governance/authorization-and-audit.md
+      - Data Protection: 09-security-and-governance/data-protection.md
+      - Governance Framework: 09-security-and-governance/governance-framework.md
+      - Hardening: 09-security-and-governance/hardening.md
+      - Incident Response: 09-security-and-governance/incident-response.md
+      - Policies: 09-security-and-governance/policies.md
+      - Risk Register: 09-security-and-governance/risk-register.md
+      - Secrets And Cryptography: 09-security-and-governance/secrets-and-cryptography.md
+      - Security Overview: 09-security-and-governance/security-overview.md
+      - Statement Of Applicability: 09-security-and-governance/statement-of-applicability.md
+      - Threat Model: 09-security-and-governance/threat-model.md
+  - Operations:
+      - Overview: 10-operations/index.md
+      - Installation: 10-operations/installation.md
+      - Configuration Reference: 10-operations/configuration-reference.md
+      - Deployment: 10-operations/deployment.md
+      - Observability: 10-operations/observability.md
+      - Backup And Restore: 10-operations/backup-and-restore.md
+      - Runbooks: 10-operations/runbooks.md
+      - Support: 10-operations/support.md
+  - User guide:
+      - Overview: 11-user-guide/index.md
+      - Administration: 11-user-guide/administration.md
+      - Faq: 11-user-guide/faq.md
+      - Analysis: 11-user-guide/analysis.md
+      - Getting Started: 11-user-guide/getting-started.md
+      - Home And Opportunities: 11-user-guide/home-and-opportunities.md
+      - Notifications And Profile: 11-user-guide/notifications-and-profile.md
+  - Development:
+      - Overview: 12-development/index.md
+      - Api Contract: 12-development/api-contract.md
+      - Coding Standards: 12-development/coding-standards.md
+      - Command Reference: 12-development/command-reference.md
+      - Environment Setup: 12-development/environment-setup.md
+      - Repository Layout: 12-development/repository-layout.md
+      - Testing Guide: 12-development/testing-guide.md
+      - Workflow: 12-development/workflow.md

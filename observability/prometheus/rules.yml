@@ -1,0 +1,76 @@
+# Agregaciones para los paneles.
+#
+# No son reglas de alerta: no disparan nada. Solo precalculan lo que los
+# paneles repiten, para que las consultas sean cheap y consistentes.
+groups:
+  - name: api
+    interval: 30s
+    rules:
+      - record: http:peticiones_por_segundo
+        expr: sum(rate(http_requests_total[5m])) or vector(0)
+
+      - record: http:tasa_errores_5m
+        expr: |
+          (sum(rate(http_requests_total{estado=~"5.."}[5m])) or vector(0))
+          / clamp_min(sum(rate(http_requests_total[5m])), 0.0001)
+
+      - record: http:latencia_p95_5m
+        expr: |
+          (histogram_quantile(0.95, sum by (le) (rate(http_request_duration_seconds_bucket[5m]))) >= 0) or vector(0)
+
+      - record: http:latencia_p50_5m
+        expr: |
+          (histogram_quantile(0.50, sum by (le) (rate(http_request_duration_seconds_bucket[5m]))) >= 0) or vector(0)
+
+      - record: http:latencia_p99_5m
+        expr: |
+          (histogram_quantile(0.99, sum by (le) (rate(http_request_duration_seconds_bucket[5m]))) >= 0) or vector(0)
+
+      - record: http:peticiones_en_curso
+        expr: sum(http_requests_in_progress)
+
+  - name: colas
+    interval: 30s
+    rules:
+      - record: analisis:en_cola
+        expr: sum(analisis_en_cola{estado=~"pendiente|recopilando|analizando"}) or vector(0)
+
+      - record: analisis:terminados_por_minuto
+        expr: sum(rate(analisis_resultados_total[5m])) * 60 or vector(0)
+
+      - record: analisis:errores_por_minuto
+        expr: sum(rate(analisis_resultados_total{resultado="error"}[5m])) * 60 or vector(0)
+
+      - record: analisis:cuota_rechazada_por_minuto
+        expr: sum(rate(analisis_cuota_rechazos_total[5m])) * 60 or vector(0)
+
+      - record: analisis:cuota_degradada
+        expr: sum(increase(analisis_cuota_degradada_total[15m])) or vector(0)
+
+      - record: sincronizacion:antiguedad_horas
+        expr: sincronizacion_ultima_ok_edad_segundos / 3600
+
+  - name: ia
+    interval: 30s
+    rules:
+      - record: llmapi:tokens_por_minuto
+        expr: sum(rate(llmapi_tokens_total[5m])) * 60 or vector(0)
+
+      - record: llmapi:errores_por_minuto
+        expr: sum(rate(llmapi_respuestas_total{estado=~"4.."}[5m])) * 60 or vector(0)
+
+      - record: llmapi:reintentos_por_minuto
+        expr: sum(rate(llmapi_reintentos_total[5m])) * 60 or vector(0)
+
+      - record: llmapi:latencia_p95_5m
+        expr: |
+          (histogram_quantile(0.95, sum by (le) (rate(llmapi_duracion_segundos_bucket[5m]))) >= 0) or vector(0)
+
+  - name: documentos
+    interval: 30s
+    rules:
+      - record: documentos:extraidos_por_minuto
+        expr: sum(rate(documentos_extraccion_total{metodo!="error"}[5m])) * 60 or vector(0)
+
+      - record: documentos:errores_por_minuto
+        expr: sum(rate(documentos_extraccion_total{metodo="error"}[5m])) * 60 or vector(0)

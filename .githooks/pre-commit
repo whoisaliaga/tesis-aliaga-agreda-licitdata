@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+
+if git diff --cached --name-only | grep -Eq '(^|/)\.env$|\.pem$|\.key$'; then
+  echo "Bloqueado: no se pueden commitear archivos .env, .pem o .key." >&2
+  exit 1
+fi
+
+if command -v uv >/dev/null 2>&1; then
+  (cd backend && uv run ruff check src tests scripts migrations)
+fi
+
+if command -v python3 >/dev/null 2>&1; then
+  python3 scripts/verificar_secretos.py --arbol
+fi

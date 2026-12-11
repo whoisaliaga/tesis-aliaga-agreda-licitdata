@@ -1,0 +1,45 @@
+# Redes del ensayo de TLS (scripts/rehearsal_tls.sh).
+#
+# El stack de desarrollo y el de producción usan las subredes fijas
+# 10.89.10.0/24, 10.89.20.0/24 y 10.89.30.0/24. Un segundo stack en el mismo
+# host choca con ellas ("Pool overlaps with other one on this address space"),
+# así que el ensayo usa el rango 10.88.0.0/16, que no se solapa con nada.
+#
+# La IP de nginx (10.88.10.200) y la de la API (10.88.10.201) cambian con la
+# subred, y con ellas la lista de direcciones de las que la API confía el
+# `X-Forwarded-For` (`--forwarded-allow-ips`).
+#
+# Este archivo solo lo usa el ensayo. El despliegue real usa las subredes
+# fijas del compose base.
+services:
+  api:
+    command:
+      - uvicorn
+      - licitdata.main:app
+      - --host
+      - 0.0.0.0
+      - --port
+      - "8000"
+      - --proxy-headers
+      - --forwarded-allow-ips=10.88.10.200
+    networks:
+      front:
+        ipv4_address: 10.88.10.201
+  web:
+    networks:
+      front:
+        ipv4_address: 10.88.10.200
+
+networks:
+  front:
+    ipam:
+      config:
+        - subnet: 10.88.10.0/24
+  back:
+    ipam:
+      config:
+        - subnet: 10.88.20.0/24
+  obs:
+    ipam:
+      config:
+        - subnet: 10.88.30.0/24

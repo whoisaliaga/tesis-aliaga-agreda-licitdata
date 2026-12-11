@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+mensaje="$(head -n 1 "$1")"
+patron='^(feat|fix|docs|test|ci|chore|refactor|perf|build|revert)(\([a-z0-9._-]+\))?: .{3,}'
+
+if ! printf '%s' "$mensaje" | grep -Eq "$patron"; then
+  echo "Formato de commit inválido." >&2
+  echo "Usa Conventional Commits: feat(scope): descripción" >&2
+  echo "Tipos: feat fix docs test ci chore refactor perf build revert" >&2
+  exit 1
+fi

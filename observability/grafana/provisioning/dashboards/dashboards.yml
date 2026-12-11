@@ -1,0 +1,14 @@
+# Los paneles se montan desde el volumen: Grafana los carga al arrancar.
+apiVersion: 1
+
+providers:
+  - name: licitdata
+    orgId: 1
+    folder: LicitData
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false

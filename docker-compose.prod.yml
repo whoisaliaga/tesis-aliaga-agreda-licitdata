@@ -1,0 +1,396 @@
+# ── Overlay de producción ────────────────────────────────────────────────────
+# ODD 013 / T1 — "Compose de producción, secretos por .env y TLS preparado".
+#
+# Uso:
+#   cp env.production.example .env      # completá los secretos
+#   python3 scripts/check_env_produccion.py
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+#
+# Reglas de este overlay:
+#   - No publica ningún puerto interno: solo `web` expone 80 y 443. Postgres,
+#     MinIO, API, Prometheus y Grafana quedan accesibles solo desde la red
+#     interna de Compose.
+#   - Ningún secreto tiene valor por defecto: si falta una variable, compose
+#     falla al resolver el archivo, diciendo qué variable falta y cómo
+#     generarla. `REDIS_URL` no es un secreto: tiene un valor por defecto
+#     válido (el servicio `redis` del propio stack), para que el despliegue
+#     no dependa de una variable que el contrato no garantiza.
+#   - El TLS se activa con TLS_CERT_PATH y TLS_KEY_PATH (rutas del host). El
+#     certificado no se genera desde acá: lo emite el cliente o su balanceador.
+#   - Cada servicio declara explícitamente las variables que necesita: el
+#     `.env` completo ya no se inyecta en todos los contenedores (T2.2).
+#
+# Requiere Docker Compose >= 2.24 (usa las etiquetas !reset y !override).
+name: licitdata
+
+services:
+  # ── Datos ────────────────────────────────────────────────────────────────
+  db:
+    restart: unless-stopped
+    ports: !reset []
+    environment:
+      POSTGRES_DB: "${POSTGRES_DB:-licitdata}"
+      POSTGRES_USER: "${POSTGRES_USER:-postgres}"
+      POSTGRES_PASSWORD: "${POSTGRES_PASSWORD:?POSTGRES_PASSWORD falta - generá una con: openssl rand -hex 24}"
+
+  # Rol de mínimo privilegio de la aplicación (T2.3).
+  db-init:
+    restart: "no"
+    environment:
+      DB_APP_USER: "${DB_APP_USER:-licitdata_app}"
+      DB_APP_PASSWORD: "${DB_APP_PASSWORD:?DB_APP_PASSWORD falta - generá una con: openssl rand -hex 24}"
+      DB_EXPORTER_USER: "${DB_EXPORTER_USER:-licitdata_exporter}"
+      DB_EXPORTER_PASSWORD: "${DB_EXPORTER_PASSWORD:?DB_EXPORTER_PASSWORD falta - generá una con: openssl rand -hex 24}"
+
+  minio:
+    restart: unless-stopped
+    ports: !reset []
+    environment:
+      # Cuenta root: administración de MinIO. No la usa la aplicación.
+      MINIO_ROOT_USER: "${S3_ACCESS_KEY:?S3_ACCESS_KEY falta - generá una con: openssl rand -hex 8}"
+      MINIO_ROOT_PASSWORD: "${S3_SECRET_KEY:?S3_SECRET_KEY falta - generá una con: openssl rand -hex 24}"
+
+  minio-init:
+    restart: "no"
+    environment:
+      S3_ACCESS_KEY: "${S3_ACCESS_KEY:?S3_ACCESS_KEY falta - generá una con: openssl rand -hex 8}"
+      S3_SECRET_KEY: "${S3_SECRET_KEY:?S3_SECRET_KEY falta - generá una con: openssl rand -hex 24}"
+      # Mismos valores con el nombre que usa el script de la cuenta de
+      # servicio (MINIO_ROOT_USER / MINIO_ROOT_PASSWORD).
+      MINIO_ROOT_USER: "${S3_ACCESS_KEY:?S3_ACCESS_KEY falta - generá una con: openssl rand -hex 8}"
+      MINIO_ROOT_PASSWORD: "${S3_SECRET_KEY:?S3_SECRET_KEY falta - generá una con: openssl rand -hex 24}"
+      S3_APP_ACCESS_KEY: "${S3_APP_ACCESS_KEY:?S3_APP_ACCESS_KEY falta - generá una con: openssl rand -hex 8}"
+      S3_APP_SECRET_KEY: "${S3_APP_SECRET_KEY:?S3_APP_SECRET_KEY falta - generá una con: openssl rand -hex 24}"
+      STORAGE_BUCKET: "${STORAGE_BUCKET:?STORAGE_BUCKET falta - definí el nombre del bucket, por ejemplo: documentos-licitdata}"
+
+  # ── Backend ──────────────────────────────────────────────────────────────
+  migrate:
+    restart: "no"
+    environment:
+      DATABASE_URL: "postgresql://postgres:${POSTGRES_PASSWORD:?POSTGRES_PASSWORD falta - generá una con: openssl rand -hex 24}@db:5432/licitdata"
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET falta - generá una con: openssl rand -hex 32}"
+      SECRETS_KEY: "${SECRETS_KEY:?SECRETS_KEY falta - generá una con: openssl rand -hex 32}"
+      ENVIRONMENT: "${ENVIRONMENT:?ENVIRONMENT falta - definí: production}"
+      EXIGIR_SECRETOS: "true"
+      LOG_LEVEL: "${LOG_LEVEL:-INFO}"
+      LOG_FORMAT: "${LOG_FORMAT:-json}"
+
+  api:
+    restart: unless-stopped
+    ports: !reset []
+    environment:
+      # La aplicación entra con el rol de mínimo privilegio, no con el
+      # superusuario (T2.3).
+      DATABASE_URL: "postgresql://${DB_APP_USER:-licitdata_app}:${DB_APP_PASSWORD:?DB_APP_PASSWORD falta - generá una con: openssl rand -hex 24}@db:5432/licitdata"
+      MINIMAX_API_KEY: "${MINIMAX_API_KEY:-}"
+      LLMAPI_API_KEY: "${LLMAPI_API_KEY:-}"
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
+      SUBQ_API_KEY: "${SUBQ_API_KEY:-}"
+      ENVIRONMENT: "${ENVIRONMENT:?ENVIRONMENT falta - definí: production}"
+      EXIGIR_SECRETOS: "true"
+      LOG_LEVEL: "${LOG_LEVEL:-INFO}"
+      LOG_FORMAT: "${LOG_FORMAT:-json}"
+      DB_POOL_MAX: "${DB_POOL_MAX:-25}"
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET falta - generá una con: openssl rand -hex 32}"
+      SECRETS_KEY: "${SECRETS_KEY:?SECRETS_KEY falta - generá una con: openssl rand -hex 32}"
+      APP_PUBLIC_URL: "${APP_PUBLIC_URL:?APP_PUBLIC_URL falta - definí la URL pública con https, por ejemplo: https://licitdata.example.com}"
+      ALLOWED_HOSTS: "${ALLOWED_HOSTS:?ALLOWED_HOSTS falta - definí los dominios reales separados por coma}"
+      CORS_ALLOWED_ORIGINS: "${CORS_ALLOWED_ORIGINS:?CORS_ALLOWED_ORIGINS falta - definí los orígenes permitidos, por ejemplo: https://licitdata.example.com}"
+      COOKIE_SECURE: "${COOKIE_SECURE:?COOKIE_SECURE falta - definí: true}"
+      EXPOSE_RESET_LINKS: "${EXPOSE_RESET_LINKS:?EXPOSE_RESET_LINKS falta - definí: false}"
+      REFRESH_REUSE_GRACE_SECONDS: "${REFRESH_REUSE_GRACE_SECONDS:-10}"
+      S3_ENDPOINT_URL: http://minio:9000
+      # Cuenta de servicio acotada al bucket (T2.4): la root no llega a la
+      # aplicación.
+      S3_ACCESS_KEY: "${S3_APP_ACCESS_KEY:?S3_APP_ACCESS_KEY falta - generá una con: openssl rand -hex 8}"
+      S3_SECRET_KEY: "${S3_APP_SECRET_KEY:?S3_APP_SECRET_KEY falta - generá una con: openssl rand -hex 24}"
+      STORAGE_BUCKET: "${STORAGE_BUCKET:?STORAGE_BUCKET falta - definí el nombre del bucket, por ejemplo: documentos-licitdata}"
+      DOCUMENTO_MAX_MB: "${DOCUMENTO_MAX_MB:-50}"
+      DOCUMENTOS_MAX_DESCARGA: "${DOCUMENTOS_MAX_DESCARGA:-40}"
+      DESCARGA_HOSTS_PERMITIDOS: "${DESCARGA_HOSTS_PERMITIDOS:-secop.gov.co,datos.gov.co,colombia.gov.co,contratacion.gov.co,colombiacompra.gov.co}"
+      AUTH_EVENTOS_RETENCION_DIAS: "${AUTH_EVENTOS_RETENCION_DIAS:-365}"
+      TOKENS_RETENCION_DIAS: "${TOKENS_RETENCION_DIAS:-30}"
+      PASSWORD_MIN_LENGTH: "${PASSWORD_MIN_LENGTH:-12}"
+      PASSWORD_REQUIERE_MIXTA: "${PASSWORD_REQUIERE_MIXTA:-false}"
+      # Con valor por defecto al Redis del propio stack: el operador no tiene
+      # que declarar nada y el stack no falla por interpolación. Si usa un
+      # Redis externo, define REDIS_URL en su `.env`.
+      REDIS_URL: "${REDIS_URL:-redis://redis:6379/0}"
+      METRICS_ENABLED: "true"
+      METRICS_PORT: "9100"
+
+  worker:
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: "postgresql://${DB_APP_USER:-licitdata_app}:${DB_APP_PASSWORD:?DB_APP_PASSWORD falta - generá una con: openssl rand -hex 24}@db:5432/licitdata"
+      MINIMAX_API_KEY: "${MINIMAX_API_KEY:-}"
+      LLMAPI_API_KEY: "${LLMAPI_API_KEY:-}"
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
+      SUBQ_API_KEY: "${SUBQ_API_KEY:-}"
+      ENVIRONMENT: "${ENVIRONMENT:?ENVIRONMENT falta - definí: production}"
+      EXIGIR_SECRETOS: "true"
+      LOG_LEVEL: "${LOG_LEVEL:-INFO}"
+      LOG_FORMAT: "${LOG_FORMAT:-json}"
+      DB_POOL_MAX: "${DB_POOL_MAX:-25}"
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET falta - generá una con: openssl rand -hex 32}"
+      SECRETS_KEY: "${SECRETS_KEY:?SECRETS_KEY falta - generá una con: openssl rand -hex 32}"
+      COOKIE_SECURE: "${COOKIE_SECURE:?COOKIE_SECURE falta - definí: true}"
+      APP_PUBLIC_URL: "${APP_PUBLIC_URL:?APP_PUBLIC_URL falta - definí la URL pública con https, por ejemplo: https://licitdata.example.com}"
+      ALLOWED_HOSTS: "${ALLOWED_HOSTS:?ALLOWED_HOSTS falta - definí los dominios reales separados por coma}"
+      EXPOSE_RESET_LINKS: "${EXPOSE_RESET_LINKS:?EXPOSE_RESET_LINKS falta - definí: false}"
+      SECOP_APP_TOKEN: "${SECOP_APP_TOKEN:-}"
+      SECOP_BASE_URL: "${SECOP_BASE_URL:-https://www.datos.gov.co/resource}"
+      SYNC_DIAS_ATRAS: "${SYNC_DIAS_ATRAS:-2}"
+      SYNC_INTERVAL_HOURS: "${SYNC_INTERVAL_HOURS:-24}"
+      SYNC_ENABLED: "${SYNC_ENABLED:-true}"
+      # Vigilancia y canal de Telegram: el worker las lee al arrancar. Sin
+      # declararlas aquí, el contenedor usa los defaults (todo apagado)
+      # aunque el operador las cargue en el `.env`.
+      VIGILANCIA_ENABLED: "${VIGILANCIA_ENABLED:-false}"
+      VIGILANCIA_ZONA: "${VIGILANCIA_ZONA:-America/Bogota}"
+      VIGILANCIA_HORA_INICIO: "${VIGILANCIA_HORA_INICIO:-8}"
+      VIGILANCIA_HORA_FIN: "${VIGILANCIA_HORA_FIN:-18}"
+      VIGILANCIA_DIAS: "${VIGILANCIA_DIAS:-1,2,3,4,5}"
+      VIGILANCIA_INTERVALO_MINUTOS: "${VIGILANCIA_INTERVALO_MINUTOS:-60}"
+      VIGILANCIA_MAX_SCREENINGS_DIA: "${VIGILANCIA_MAX_SCREENINGS_DIA:-20}"
+      VIGILANCIA_LOTE: "${VIGILANCIA_LOTE:-10}"
+      VIGILANCIA_AREA_CODIGOS: "${VIGILANCIA_AREA_CODIGOS:-}"
+      VIGILANCIA_KEYWORDS: "${VIGILANCIA_KEYWORDS:-}"
+      VIGILANCIA_MONTO_MINIMO: "${VIGILANCIA_MONTO_MINIMO:-0}"
+      VIGILANCIA_UMBRAL: "${VIGILANCIA_UMBRAL:-70}"
+      TELEGRAM_ENABLED: "${TELEGRAM_ENABLED:-false}"
+      TELEGRAM_BOT_TOKEN: "${TELEGRAM_BOT_TOKEN:-}"
+      TELEGRAM_CHAT_ID: "${TELEGRAM_CHAT_ID:-}"
+      TELEGRAM_MAX_INTENTOS: "${TELEGRAM_MAX_INTENTOS:-3}"
+      S3_ENDPOINT_URL: http://minio:9000
+      S3_ACCESS_KEY: "${S3_APP_ACCESS_KEY:?S3_APP_ACCESS_KEY falta - generá una con: openssl rand -hex 8}"
+      S3_SECRET_KEY: "${S3_APP_SECRET_KEY:?S3_APP_SECRET_KEY falta - generá una con: openssl rand -hex 24}"
+      STORAGE_BUCKET: "${STORAGE_BUCKET:?STORAGE_BUCKET falta - definí el nombre del bucket, por ejemplo: documentos-licitdata}"
+      DESCARGA_HOSTS_PERMITIDOS: "${DESCARGA_HOSTS_PERMITIDOS:-secop.gov.co,datos.gov.co,colombia.gov.co,contratacion.gov.co,colombiacompra.gov.co}"
+      # Con valor por defecto al Redis del propio stack: sin Redis el limite
+      # de regeneraciones quedaria por proceso, y el servicio `redis` del
+      # compose es quien lo resuelve.
+      REDIS_URL: "${REDIS_URL:-redis://redis:6379/0}"
+      METRICS_ENABLED: "true"
+      METRICS_PORT: "9101"
+
+  analisis-worker:
+    restart: unless-stopped
+    environment:
+      DATABASE_URL: "postgresql://${DB_APP_USER:-licitdata_app}:${DB_APP_PASSWORD:?DB_APP_PASSWORD falta - generá una con: openssl rand -hex 24}@db:5432/licitdata"
+      MINIMAX_API_KEY: "${MINIMAX_API_KEY:-}"
+      LLMAPI_API_KEY: "${LLMAPI_API_KEY:-}"
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
+      SUBQ_API_KEY: "${SUBQ_API_KEY:-}"
+      ENVIRONMENT: "${ENVIRONMENT:?ENVIRONMENT falta - definí: production}"
+      EXIGIR_SECRETOS: "true"
+      LOG_LEVEL: "${LOG_LEVEL:-INFO}"
+      LOG_FORMAT: "${LOG_FORMAT:-json}"
+      DB_POOL_MAX: "${DB_POOL_MAX:-25}"
+      JWT_SECRET: "${JWT_SECRET:?JWT_SECRET falta - generá una con: openssl rand -hex 32}"
+      SECRETS_KEY: "${SECRETS_KEY:?SECRETS_KEY falta - generá una con: openssl rand -hex 32}"
+      COOKIE_SECURE: "${COOKIE_SECURE:?COOKIE_SECURE falta - definí: true}"
+      APP_PUBLIC_URL: "${APP_PUBLIC_URL:?APP_PUBLIC_URL falta - definí la URL pública con https, por ejemplo: https://licitdata.example.com}"
+      ALLOWED_HOSTS: "${ALLOWED_HOSTS:?ALLOWED_HOSTS falta - definí los dominios reales separados por coma}"
+      EXPOSE_RESET_LINKS: "${EXPOSE_RESET_LINKS:?EXPOSE_RESET_LINKS falta - definí: false}"
+      SECOP_APP_TOKEN: "${SECOP_APP_TOKEN:-}"
+      SECOP_BASE_URL: "${SECOP_BASE_URL:-https://www.datos.gov.co/resource}"
+      S3_ENDPOINT_URL: http://minio:9000
+      S3_ACCESS_KEY: "${S3_APP_ACCESS_KEY:?S3_APP_ACCESS_KEY falta - generá una con: openssl rand -hex 8}"
+      S3_SECRET_KEY: "${S3_APP_SECRET_KEY:?S3_APP_SECRET_KEY falta - generá una con: openssl rand -hex 24}"
+      STORAGE_BUCKET: "${STORAGE_BUCKET:?STORAGE_BUCKET falta - definí el nombre del bucket, por ejemplo: documentos-licitdata}"
+      DESCARGA_HOSTS_PERMITIDOS: "${DESCARGA_HOSTS_PERMITIDOS:-secop.gov.co,datos.gov.co,colombia.gov.co,contratacion.gov.co,colombiacompra.gov.co}"
+      # Con valor por defecto al Redis del propio stack: sin Redis el limite
+      # de regeneraciones quedaria por proceso, y el servicio `redis` del
+      # compose es quien lo resuelve.
+      REDIS_URL: "${REDIS_URL:-redis://redis:6379/0}"
+      METRICS_ENABLED: "true"
+      METRICS_PORT: "9102"
+
+  # ── Frontend ─────────────────────────────────────────────────────────────
+  web:
+    restart: unless-stopped
+    # En producción solo el frontend queda expuesto. Se reemplazan los puertos
+    # del compose base (8183) por 80 y 443.
+    ports: !override ["80:80", "443:443"]
+    # El chequeo de salud interno no puede pasar por la redirección a HTTPS
+    # (el certificado no corresponde a 127.0.0.1), así que va al /health del
+    # puerto 80, que queda exceptuado de la redirección.
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/health || exit 1"]
+    volumes:
+      - "${TLS_CERT_PATH:?TLS_CERT_PATH falta - apuntá al certificado del host, por ejemplo: /etc/letsencrypt/live/licitdata.example.com/fullchain.pem}:/etc/nginx/certs/fullchain.pem:ro"
+      - "${TLS_KEY_PATH:?TLS_KEY_PATH falta - apuntá a la clave privada del host, por ejemplo: /etc/letsencrypt/live/licitdata.example.com/privkey.pem}:/etc/nginx/certs/privkey.pem:ro"
+    configs:
+      # Bloque server de TLS (443). Vive acá y no en el nginx del repositorio
+      # porque el bloque necesita los certificados montados: en desarrollo no
+      # existen y nginx no arrancaría. El nginx del repositorio lo incluye con
+      # `include /etc/nginx/tls/*.conf;`, que en desarrollo no matchea nada.
+      - source: nginx_tls
+        target: /etc/nginx/tls/tls.conf
+      # Redirección a HTTPS del puerto 80 (ver frontend/nginx.conf). Es lo que
+      # evita que el login y la API viajen en claro en producción.
+      - source: redireccion_https
+        target: /etc/nginx/local/redireccion-https.conf
+
+  # ── Observabilidad ───────────────────────────────────────────────────────
+  prometheus:
+    restart: unless-stopped
+    ports: !reset []
+
+  grafana:
+    restart: unless-stopped
+    ports: !reset []
+    environment:
+      GF_SECURITY_ADMIN_USER: "${GF_SECURITY_ADMIN_USER:?GF_SECURITY_ADMIN_USER falta - definí el usuario, por ejemplo: admin}"
+      GF_SECURITY_ADMIN_PASSWORD: "${GF_SECURITY_ADMIN_PASSWORD:?GF_SECURITY_ADMIN_PASSWORD falta - generá una con: openssl rand -base64 24}"
+      GF_SERVER_ROOT_URL: "${GF_SERVER_ROOT_URL:-http://grafana:3000}"
+
+  # El proxy del socket es la única vía a la API de Docker: la allowlist se
+  # fija acá también para que este overlay no pueda ampliar lo que el compose
+  # base deja (T2.5). Queda abierto el listado de contenedores y la lectura
+  # de sus logs (sin escritura) y la lectura de la topología de redes, que el
+  # descubrimiento de contenedores necesita para etiquetar sus objetivos; los
+  # eventos, las imágenes, los volúmenes, los servicios y el resto de la
+  # información del host quedan denegados.
+  socket-proxy:
+    restart: unless-stopped
+    environment:
+      CONTAINERS: "1"
+      EVENTS: "0"
+      INFO: "0"
+      PING: "0"
+      VERSION: "0"
+      POST: "0"
+      SECRETS: "0"
+      SERVICES: "0"
+      SWARM: "0"
+      TASKS: "0"
+      VOLUMES: "0"
+      NETWORKS: "1"
+      IMAGES: "0"
+      NODES: "0"
+      BUILDS: "0"
+      CONFIGS: "0"
+      PLUGINS: "0"
+      SYSTEM: "0"
+
+  postgres-exporter:
+    restart: unless-stopped
+    environment:
+      # Rol de solo lectura propio: el exporter no es superusuario (T2.3).
+      DATA_SOURCE_NAME: "postgresql://${DB_EXPORTER_USER:-licitdata_exporter}:${DB_EXPORTER_PASSWORD:?DB_EXPORTER_PASSWORD falta - generá una con: openssl rand -hex 24}@db:5432/licitdata?sslmode=disable"
+
+# La red de datos no tiene ruta a internet: la base, MinIO y Redis no pueden
+# hablar con el exterior. Los servicios que necesitan salir (api, workers)
+# están además en `front` y `obs`.
+networks:
+  back:
+    internal: true
+
+configs:
+  redireccion_https:
+    content: |
+      # Puerto 80 en producción: todo se redirige a HTTPS.
+      #
+      # El except usa $$uri, que llega normalizado, y no $$request_uri, que es
+      # la URI cruda: con $$request_uri una ruta como "/health/../api/v1/..."
+      # esquivaba la redirección y llegaba a la API por HTTP en claro.
+      # Se exceptúan el chequeo de salud interno del contenedor (/health, que
+      # no lleva credenciales) y el desafío ACME de Let's Encrypt.
+      # Una sola condición: el "if" de nginx no admite "&&" ni "||".
+      if ($$uri !~ "^/(health$$|\.well-known/)") {
+          return 301 https://$$host$$uri$$is_args$$args;
+      }
+  nginx_tls:
+    content: |
+      # TLS de producción. Lo monta docker-compose.prod.yml en el servicio web.
+      # Las cabeceras de seguridad repiten las de frontend/nginx.conf: si se
+      # cambia una, hay que cambiar la otra.
+      server {
+          listen 443 ssl;
+          server_name _;
+          root /usr/share/nginx/html;
+          index index.html;
+
+          # Sin versión de nginx en respuestas ni páginas de error.
+          server_tokens off;
+
+          # Tope de cuerpo de request: debe coincidir con DOCUMENTO_MAX_MB.
+          client_max_body_size 50m;
+
+          resolver 127.0.0.11 ipv6=off valid=10s;
+
+          ssl_certificate /etc/nginx/certs/fullchain.pem;
+          ssl_certificate_key /etc/nginx/certs/privkey.pem;
+          ssl_protocols TLSv1.2 TLSv1.3;
+          # Perfil intermedio de Mozilla: sólo suites AEAD con forward secrecy.
+          ssl_ciphers 'ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-ECDSA-CHACHA20-POLY1305:ECDHE-RSA-CHACHA20-POLY1305:DHE-RSA-AES128-GCM-SHA256:DHE-RSA-AES256-GCM-SHA384';
+          ssl_prefer_server_ciphers off;
+          ssl_session_cache shared:SSL:10m;
+          ssl_session_timeout 1d;
+          ssl_session_tickets off;
+
+          gzip on;
+          gzip_types text/plain text/css application/json application/javascript image/svg+xml;
+          gzip_min_length 1024;
+
+          add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+          add_header X-Frame-Options "DENY" always;
+          add_header X-Content-Type-Options "nosniff" always;
+          add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+          add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;
+          add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'" always;
+
+          # La API se resuelve con el alias de red `api-front` (definido en el
+          # servicio `api` de docker-compose.yml): desde el contenedor `web`
+          # el nombre `api` puede resolver a más de una dirección, y nginx
+          # necesita una sola para que el X-Forwarded-For que sobrescribe
+          # sea el de la única IP que la API trusts (--forwarded-allow-ips).
+          location ^~ /api/ {
+              set $$api_upstream "api-front:8000";
+              proxy_pass http://$$api_upstream;
+              proxy_http_version 1.1;
+              proxy_set_header Host $$host;
+              proxy_set_header X-Real-IP $$remote_addr;
+              # Se sobrescribe el header del cliente: si se añadiera, el
+              # atacante elige la IP que la API usa para el rate limit.
+              proxy_set_header X-Forwarded-For $$remote_addr;
+              proxy_set_header X-Forwarded-Proto https;
+              proxy_request_buffering off;
+              proxy_read_timeout 300s;
+              proxy_send_timeout 300s;
+          }
+
+          location ^~ /health {
+              set $$api_upstream "api-front:8000";
+              proxy_pass http://$$api_upstream;
+              proxy_set_header Host $$host;
+          }
+
+          location /.well-known/ {
+              # El desafío de un certificado no es parte de la aplicación. Si
+              # el archivo no está, la respuesta es 404 y no el index.html de
+              # la SPA: un token de challenge servido con otro contenido hace
+              # fallar la validación con un error que no dice la causa.
+              # Mismo comportamiento que en el puerto 80 (frontend/nginx.conf).
+              root /usr/share/nginx/html;
+              try_files $$uri =404;
+          }
+
+          location / {
+              try_files $$uri $$uri/ /index.html;
+          }
+
+          location ~* \.(js|css|svg|woff2?)$$ {
+              expires 30d;
+              add_header Cache-Control "public, immutable" always;
+              add_header Strict-Transport-Security "max-age=31536000; includeSubDomains" always;
+              add_header X-Frame-Options "DENY" always;
+              add_header X-Content-Type-Options "nosniff" always;
+              add_header Referrer-Policy "strict-origin-when-cross-origin" always;
+              add_header Permissions-Policy "geolocation=(), microphone=(), camera=()" always;
+              add_header Content-Security-Policy "default-src 'self'; base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'; img-src 'self' data: blob:; font-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'" always;
+              try_files $$uri =404;
+          }
+      }

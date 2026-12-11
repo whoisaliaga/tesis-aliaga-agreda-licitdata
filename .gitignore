@@ -1,0 +1,82 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+build/
+dist/
+.coverage
+htmlcov/
+
+# Node
+node_modules/
+frontend/dist/
+frontend/.vite/
+frontend/coverage/
+
+# Environment / secrets
+# Any real environment file (.env, .env.production, .env.staging, .env.bak...)
+# stays out of Git. The templates are `env.example` and `env.production.example`.
+.env
+.env.*
+*.env
+*.local
+*.pem
+*.key
+*.p12
+*.pfx
+*.kdbx
+id_rsa*
+id_ed25519*
+secrets.json
+secrets.y*ml
+.git-credentials
+
+# Configuración local del stack (puertos y overrides): nunca se versiona
+docker-compose.override.yml
+
+# Generated contract
+backend/openapi.json
+
+# Local / client artifacts
+cliente/
+odd/
+.atl/
+*.log
+
+# Configuración local de herramientas (enrutado de modelos de Gentle AI)
+/.pi/
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/
+*.swp
+
+# Playwright
+frontend/e2e/.auth/
+frontend/playwright-report/
+frontend/test-results/
+# Visual baselines are versioned on purpose: the project has no hosted CI, so a
+# fresh clone must be able to run `make qa-visual` without a bootstrap step.
+# The images a failed comparison writes next to them stay out of Git.
+frontend/e2e/__screenshots__/**/*-actual.png
+frontend/e2e/__screenshots__/**/*-diff.png
+
+# MkDocs build
+site/
+
+# Backups (datos personales y binarios: nunca se versionan ni se pushean)
+/backups/
+
+# Evidencia de aceptación (registros y capturas de la corrida del cliente)
+/evidencias/
+/backups/**
+*.dump
+*.dump.sha256
+
+# Worktrees de revisión (RDD): copias aisladas de un commit para revisarlo
+# como candidato encadenado. Nunca se versionan.
+/.worktrees/

@@ -1,0 +1,45 @@
+// Lee los logs de los contenedores del compose y los envía a Loki.
+// El socket de Docker no se monta: se habla con un proxy que solo permite
+// listar contenedores y leer logs (nada de crear, ejecutar ni cargar).
+discovery.docker "contenedores" {
+  host = "tcp://socket-proxy:2375"
+}
+
+discovery.relabel "compose" {
+  targets = discovery.docker.contenedores.targets
+
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_service"]
+    target_label  = "servicio"
+  }
+  // Solo este proyecto de compose: el host puede tener otros contenedores.
+  rule {
+    source_labels = ["__meta_docker_container_label_com_docker_compose_project"]
+    regex         = "licitdata"
+    action        = "keep"
+  }
+}
+
+loki.source.docker "compose" {
+  host       = "tcp://socket-proxy:2375"
+  targets    = discovery.relabel.compose.output
+  forward_to = [loki.process.json.receiver]
+}
+
+// Los logs de la aplicación son JSON: nivel y logger pasan a etiquetas.
+// El resto de servicios emite texto y no coincide, así que sigue intacto.
+loki.process "json" {
+  stage.json {
+    expressions = { level = "level", logger = "logger" }
+  }
+  stage.labels {
+    values = { level = "", logger = "" }
+  }
+  forward_to = [loki.write.local.receiver]
+}
+
+loki.write "local" {
+  endpoint {
+    url = "http://loki:3100/loki/api/v1/push"
+  }
+}
